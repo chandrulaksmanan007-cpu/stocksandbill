@@ -1,0 +1,22 @@
+# Pharmacy industry template — Phase 2 (stub)
+name: pharmacy
+description: Pharmacy POS configuration with batch/expiry and drug scheduling
+version: "1.0"
+phase: 2
+status: planned
+
+features:
+  - pos_checkout
+  - barcode_scan
+  - inventory_basic
+  - gst_tax
+  - shift_management
+  - daily_reports
+  - batch_expiry
+  - prescription_tracking
+  - drug_scheduling
+
+disabled:
+  - kot_management
+  - table_management
+  - hold_recall

@@ -1,0 +1,22 @@
+# Restaurant industry template — Phase 2 (stub)
+name: restaurant
+description: Restaurant POS configuration with KOT and table management
+version: "1.0"
+phase: 2
+status: planned
+
+features:
+  - pos_checkout
+  - gst_tax
+  - shift_management
+  - daily_reports
+  - kot_management
+  - table_management
+  - split_billing
+  - kitchen_display
+
+disabled:
+  - barcode_scan
+  - inventory_basic
+  - hold_recall
+  - batch_expiry

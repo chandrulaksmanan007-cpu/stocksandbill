@@ -1,0 +1,48 @@
+"""Report routes — daily sales, tax summary, shift reports."""
+from datetime import date
+from flask import request, jsonify, g
+from flask_jwt_extended import jwt_required
+
+from app.api import api_bp
+from app.services.ledger_service import get_daily_summary, get_tax_summary, get_shift_summary
+
+
+@api_bp.route('/reports/daily-sales', methods=['GET'])
+@jwt_required()
+def daily_sales_report():
+    """Get daily sales summary."""
+    date_str = request.args.get('date', date.today().isoformat())
+    try:
+        report_date = date.fromisoformat(date_str)
+    except ValueError:
+        return jsonify({'success': False, 'error': 'Invalid date format. Use YYYY-MM-DD'}), 400
+
+    outlet_id = request.args.get('outlet_id', g.outlet_id or 1, type=int)
+    summary = get_daily_summary(outlet_id, report_date, g.tenant_id)
+    return jsonify({'success': True, 'data': summary})
+
+
+@api_bp.route('/reports/tax-summary', methods=['GET'])
+@jwt_required()
+def tax_summary_report():
+    """Get tax summary for a date or date range."""
+    today = date.today().isoformat()
+    start_str = request.args.get('start_date') or request.args.get('date', today)
+    end_str = request.args.get('end_date') or start_str
+    try:
+        start_date = date.fromisoformat(start_str)
+        end_date = date.fromisoformat(end_str)
+    except ValueError:
+        return jsonify({'success': False, 'error': 'Invalid date format. Use YYYY-MM-DD'}), 400
+
+    outlet_id = request.args.get('outlet_id', g.outlet_id or 1, type=int)
+    summary = get_tax_summary(outlet_id, start_date, g.tenant_id, end_date)
+    return jsonify({'success': True, 'data': summary})
+
+
+@api_bp.route('/reports/shift-summary/<int:shift_id>', methods=['GET'])
+@jwt_required()
+def shift_summary_report(shift_id):
+    """Get financial summary for a shift."""
+    summary = get_shift_summary(shift_id, g.tenant_id)
+    return jsonify({'success': True, 'data': summary})

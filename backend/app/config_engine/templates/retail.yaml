@@ -1,0 +1,20 @@
+# Retail industry template — Phase 1 MVP
+name: retail
+description: Standard retail POS configuration
+version: "1.0"
+
+features:
+  - pos_checkout
+  - barcode_scan
+  - inventory_basic
+  - gst_tax
+  - hold_recall
+  - shift_management
+  - daily_reports
+
+disabled:
+  - kot_management
+  - table_management
+  - batch_expiry
+  - prescription_tracking
+  - drug_scheduling
