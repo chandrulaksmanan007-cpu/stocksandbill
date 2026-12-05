@@ -230,3 +230,106 @@ def get_shift_summary(shift_id: int, tenant_id: int) -> dict:
         'variance': float(round_currency(variance)),
         'transaction_count': len(sales),
     }
+
+
+def get_period_summary(outlet_id: int, period: str, ref_date: date, tenant_id: int) -> dict:
+    """Get daily, monthly, or annual sales summary with chart series & top products."""
+    if period == 'monthly':
+        start_dt = datetime(ref_date.year, ref_date.month, 1)
+        if ref_date.month == 12:
+            end_dt = datetime(ref_date.year + 1, 1, 1)
+        else:
+            end_dt = datetime(ref_date.year, ref_date.month + 1, 1)
+    elif period == 'annual':
+        start_dt = datetime(ref_date.year, 1, 1)
+        end_dt = datetime(ref_date.year + 1, 1, 1)
+    else:
+        period = 'daily'
+        start_dt = datetime.combine(ref_date, datetime.min.time())
+        end_dt = start_dt + timedelta(days=1)
+
+    sales = Sale.query.filter(
+        Sale.tenant_id == tenant_id,
+        Sale.outlet_id == outlet_id,
+        Sale.status == 'completed',
+        Sale.completed_at >= start_dt,
+        Sale.completed_at < end_dt,
+    ).order_by(Sale.completed_at.desc()).all()
+
+    total_sales = Decimal('0')
+    total_tax = Decimal('0')
+    total_discounts = Decimal('0')
+    payment_breakdown = {'cash': Decimal('0'), 'card': Decimal('0'), 'upi': Decimal('0')}
+    buckets: dict[str, dict] = {}
+    product_stats: dict[str, dict] = {}
+
+    for sale in sales:
+        total_sales += to_decimal(sale.grand_total)
+        total_tax += to_decimal(sale.tax_total)
+        total_discounts += to_decimal(sale.discount_total)
+        method = sale.payment_method or 'cash'
+        if method == 'split':
+            details = sale.get_payment_details()
+            for sub in ('cash', 'card', 'upi'):
+                payment_breakdown[sub] += to_decimal(details.get(sub, 0))
+        else:
+            payment_breakdown[method] = payment_breakdown.get(method, Decimal('0')) + to_decimal(sale.grand_total)
+
+        dt = sale.completed_at or start_dt
+        if period == 'daily':
+            label = dt.strftime('%H:00')
+        elif period == 'monthly':
+            label = dt.strftime('%d %b')
+        else:
+            label = dt.strftime('%b %Y')
+
+        if label not in buckets:
+            buckets[label] = {'label': label, 'sales': Decimal('0'), 'tax': Decimal('0'), 'count': 0}
+        buckets[label]['sales'] += to_decimal(sale.grand_total)
+        buckets[label]['tax'] += to_decimal(sale.tax_total)
+        buckets[label]['count'] += 1
+
+        for li in sale.line_items:
+            p = db.session.get(Product, li.product_id)
+            pname = p.name if p else f'Product #{li.product_id}'
+            if pname not in product_stats:
+                product_stats[pname] = {'name': pname, 'qty': Decimal('0'), 'revenue': Decimal('0')}
+            product_stats[pname]['qty'] += to_decimal(li.qty)
+            product_stats[pname]['revenue'] += to_decimal(li.line_total)
+
+    series = [
+        {
+            'label': b['label'],
+            'sales': float(round_currency(b['sales'])),
+            'tax': float(round_currency(b['tax'])),
+            'count': b['count'],
+        }
+        for b in buckets.values()
+    ]
+    top_products = sorted(
+        [
+            {
+                'name': ps['name'],
+                'qty': float(ps['qty']),
+                'revenue': float(round_currency(ps['revenue'])),
+            }
+            for ps in product_stats.values()
+        ],
+        key=lambda x: x['revenue'],
+        reverse=True,
+    )[:6]
+
+    return {
+        'period': period,
+        'date': ref_date.isoformat(),
+        'outlet_id': outlet_id,
+        'total_sales': float(round_currency(total_sales)),
+        'total_tax': float(round_currency(total_tax)),
+        'total_discounts': float(round_currency(total_discounts)),
+        'net_revenue': float(round_currency(total_sales - total_tax)),
+        'transaction_count': len(sales),
+        'sales': _sales_schema.dump(sales),
+        'payment_breakdown': {k: float(round_currency(v)) for k, v in payment_breakdown.items()},
+        'series': series,
+        'top_products': top_products,
+    }

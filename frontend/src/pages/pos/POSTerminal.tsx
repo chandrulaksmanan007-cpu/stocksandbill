@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Grid, List, PauseCircle, RotateCcw, Trash2, Banknote, CreditCard, Smartphone, Split,
+  Grid, List, PauseCircle, RotateCcw, Trash2, Banknote, CreditCard, Smartphone, Split, ScanBarcode,
 } from 'lucide-react';
 import ProductSearchBar from '../../components/ProductSearchBar';
 import CartPanel from '../../components/CartPanel';
@@ -13,7 +13,7 @@ import Spinner from '../../components/ui/Spinner';
 import { useCartContext } from '../../context/CartContext';
 import { useShift } from '../../hooks/useShift';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
-import { getProducts, getCategories } from '../../services/catalog.api';
+import { getProducts, getCategories, searchByBarcode } from '../../services/catalog.api';
 import { getStaff, type StaffMember } from '../../services/admin.api';
 import * as posApi from '../../services/pos.api';
 import { extractErrorMessage } from '../../services/api';
@@ -52,6 +52,10 @@ export default function POSTerminal() {
 
   // Receipt Modal
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
+
+  // Barcode Scanner Modal
+  const [showScanner, setShowScanner] = useState(false);
+  const [manualBarcode, setManualBarcode] = useState('');
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -249,6 +253,10 @@ export default function POSTerminal() {
                 ))}
               </select>
             )}
+            <Button variant="outline" size="md" onClick={() => setShowScanner(true)} title="Scan Barcode">
+              <ScanBarcode className="w-4 h-4 text-indigo-600" />
+              <span className="hidden sm:inline">Scan</span>
+            </Button>
             <Button variant="outline" size="md" onClick={openHoldModal} disabled={items.length === 0} title="Hold Sale (F3)">
               <PauseCircle className="w-4 h-4 text-amber-600" />
               Hold
@@ -543,6 +551,46 @@ export default function POSTerminal() {
         onClose={() => setCompletedSale(null)}
         sale={completedSale}
       />
+
+      {/* Barcode Scanner Modal (USB / Bluetooth / Manual) */}
+      <Modal
+        isOpen={showScanner}
+        onClose={() => setShowScanner(false)}
+        title="Barcode Scanner"
+        size="sm"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!manualBarcode.trim()) return;
+            try {
+              const prod = await searchByBarcode(manualBarcode.trim());
+              addItem(prod, 1);
+              setManualBarcode('');
+              setShowScanner(false);
+            } catch (err) {
+              setError(extractErrorMessage(err, `No product found for barcode ${manualBarcode}`));
+            }
+          }}
+          className="space-y-4"
+        >
+          <p className="text-xs text-gray-500">
+            Scan with a USB/Bluetooth barcode gun or type the barcode number below (e.g. <code>8901234567890</code>).
+          </p>
+          <Input
+            label="Barcode"
+            value={manualBarcode}
+            onChange={(e) => setManualBarcode(e.target.value)}
+            placeholder="Scan or enter barcode..."
+            autoFocus
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" type="button" onClick={() => setShowScanner(false)}>Cancel</Button>
+            <Button variant="primary" type="submit">Add to Bill</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

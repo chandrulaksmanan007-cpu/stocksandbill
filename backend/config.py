@@ -24,11 +24,13 @@ class BaseConfig:
 
 
 class DevelopmentConfig(BaseConfig):
-    """Development configuration."""
+    """Development configuration — stores SQLite DB neatly in backend/database/pos_store.db."""
     DEBUG = True
+    _db_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database')
+    os.makedirs(_db_dir, exist_ok=True)
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         'DATABASE_URL',
-        'sqlite:///' + os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dev.db')
+        'sqlite:///' + os.path.join(_db_dir, 'pos_store.db')
     )
 
 

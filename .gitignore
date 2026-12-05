@@ -5,6 +5,8 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+backend/database/
+backend/exports/
 .pytest_cache/
 .venv/
 venv/

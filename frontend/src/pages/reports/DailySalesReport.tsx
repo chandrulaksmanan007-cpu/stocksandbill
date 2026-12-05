@@ -1,36 +1,51 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Eye, Ban } from 'lucide-react';
+import { Eye, Ban, Download, BarChart2 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
+import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Table from '../../components/ui/Table';
 import ReceiptModal from '../../components/ReceiptModal';
-import { getDailySales } from '../../services/reports.api';
-import type { DailySalesData } from '../../services/reports.api';
+import {
+  getPeriodSummary, downloadExcelReport, type PeriodSummaryData, type ReportPeriod,
+} from '../../services/reports.api';
 import { voidSale } from '../../services/pos.api';
 import { formatINR } from '../../utils/currency';
 import { extractErrorMessage } from '../../services/api';
 import type { Sale } from '../../types/models';
 
 export default function DailySalesReport() {
+  const [period, setPeriod] = useState<ReportPeriod>('daily');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [data, setData] = useState<DailySalesData | null>(null);
+  const [data, setData] = useState<PeriodSummaryData | null>(null);
   const [error, setError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
 
   const loadReport = useCallback(async () => {
     setError('');
     try {
-      const res = await getDailySales(date);
+      const res = await getPeriodSummary(period, date);
       setData(res);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to load daily sales'));
+      setError(extractErrorMessage(err, 'Failed to load sales report'));
     }
-  }, [date]);
+  }, [period, date]);
 
   useEffect(() => {
     loadReport();
   }, [loadReport]);
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadExcelReport(period, date);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Excel export failed'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleVoid = async (saleId: number) => {
     if (!window.confirm('Void this sale and restore inventory?')) return;
@@ -48,16 +63,41 @@ export default function DailySalesReport() {
     (data?.payment_breakdown.upi ?? 0);
 
   const pct = (val: number) => (totalPay > 0 ? Math.round((val / totalPay) * 100) : 0);
+  const maxSeriesSales = Math.max(1, ...(data?.series.map((s) => s.sales) ?? [1]));
+  const maxProductRev = Math.max(1, ...(data?.top_products.map((p) => p.revenue) ?? [1]));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Daily Sales Report</h2>
-          <p className="text-sm text-gray-500">Revenue, GST collected, and payment method breakdown</p>
+        <div className="flex items-center gap-2.5">
+          <BarChart2 className="w-6 h-6 text-indigo-600" />
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Sales Analytics & Excel Reports</h2>
+            <p className="text-sm text-gray-500">Daily, Monthly & Annual visual insights with .xlsx export</p>
+          </div>
         </div>
-        <div className="w-48">
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+            {(['daily', 'monthly', 'annual'] as ReportPeriod[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md capitalize transition-colors ${
+                  period === p ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="w-40">
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <Button variant="success" size="md" loading={exporting} onClick={handleExportExcel}>
+            <Download className="w-4 h-4" />
+            Export Excel (.xlsx)
+          </Button>
         </div>
       </div>
 
@@ -83,6 +123,55 @@ export default function DailySalesReport() {
         <Card padding="md">
           <p className="text-xs text-gray-500">Transactions</p>
           <p className="text-xl font-bold text-gray-900 mt-1">{data?.transaction_count ?? 0}</p>
+        </Card>
+      </div>
+
+      {/* Visual Data Analysis Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card header={`Revenue Trend (${period.toUpperCase()})`} padding="md">
+          {!data || data.series.length === 0 ? (
+            <p className="text-sm text-gray-400 py-8 text-center">No sales data in this period</p>
+          ) : (
+            <div className="space-y-2.5">
+              {data.series.map((bucket) => {
+                const widthPct = Math.max(4, Math.round((bucket.sales / maxSeriesSales) * 100));
+                return (
+                  <div key={bucket.label} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium text-gray-700">{bucket.label} ({bucket.count} bills)</span>
+                      <span className="font-semibold text-indigo-600">{formatINR(bucket.sales)}</span>
+                    </div>
+                    <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-indigo-500 rounded-full transition-all" style={{ width: `${widthPct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card header="Top Selling Products" padding="md">
+          {!data || data.top_products.length === 0 ? (
+            <p className="text-sm text-gray-400 py-8 text-center">No product sales in this period</p>
+          ) : (
+            <div className="space-y-2.5">
+              {data.top_products.map((tp) => {
+                const widthPct = Math.max(4, Math.round((tp.revenue / maxProductRev) * 100));
+                return (
+                  <div key={tp.name} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium text-gray-700 truncate max-w-[60%]">{tp.name} (×{tp.qty})</span>
+                      <span className="font-semibold text-emerald-600">{formatINR(tp.revenue)}</span>
+                    </div>
+                    <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${widthPct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
       </div>
 
@@ -114,14 +203,15 @@ export default function DailySalesReport() {
         <Table<Sale>
           data={data?.sales ?? []}
           rowKey={(s) => s.id}
-          emptyMessage="No sales recorded for this date"
+          emptyMessage="No sales recorded for this period"
           columns={[
             { key: 'invoice_number', header: 'Invoice #', render: (s) => <span className="font-semibold">{s.invoice_number}</span> },
             {
               key: 'completed_at',
-              header: 'Time',
-              render: (s) => (s.completed_at ? new Date(s.completed_at).toLocaleTimeString('en-IN') : '—'),
+              header: 'Date & Time',
+              render: (s) => (s.completed_at ? new Date(s.completed_at).toLocaleString('en-IN') : '—'),
             },
+            { key: 'staff_name', header: 'Staff', render: (s) => s.staff_name || '—' },
             { key: 'items', header: 'Items', render: (s) => s.line_items?.length ?? 0 },
             { key: 'subtotal', header: 'Subtotal', render: (s) => formatINR(s.subtotal) },
             { key: 'tax_total', header: 'GST', render: (s) => formatINR(s.tax_total) },

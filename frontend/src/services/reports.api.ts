@@ -69,3 +69,35 @@ export async function getShiftSummary(shiftId: number): Promise<ShiftSummaryData
   const { data } = await api.get<ApiResponse<ShiftSummaryData>>(`/reports/shift-summary/${shiftId}`);
   return data.data;
 }
+
+export type ReportPeriod = 'daily' | 'monthly' | 'annual';
+
+export interface PeriodSummaryData extends DailySalesData {
+  period: ReportPeriod;
+  date: string;
+  series: { label: string; sales: number; tax: number; count: number }[];
+  top_products: { name: string; qty: number; revenue: number }[];
+}
+
+export async function getPeriodSummary(period: ReportPeriod, date: string): Promise<PeriodSummaryData> {
+  const { data } = await api.get<ApiResponse<PeriodSummaryData>>('/reports/period-summary', {
+    params: { period, date },
+  });
+  return data.data;
+}
+
+export async function downloadExcelReport(period: ReportPeriod, date: string): Promise<void> {
+  const response = await api.get('/reports/export-excel', {
+    params: { period, date },
+    responseType: 'blob',
+  });
+  const blob = new Blob([response.data], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `sales_${period}_${date}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
