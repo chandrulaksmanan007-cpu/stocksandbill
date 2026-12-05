@@ -61,6 +61,8 @@ class SaleCreateSchema(Schema):
     )
     payment_details = fields.Dict(load_default={})
     shift_id = fields.Integer(allow_none=True, load_default=None)
+    staff_id = fields.Integer(allow_none=True, load_default=None)
+    staff_name = fields.String(allow_none=True, load_default=None)
     idempotency_key = fields.String(allow_none=True, load_default=None)
 
 
@@ -71,6 +73,8 @@ class SaleSchema(Schema):
     outlet_id = fields.Integer()
     user_id = fields.Integer()
     shift_id = fields.Integer(allow_none=True)
+    staff_id = fields.Integer(allow_none=True)
+    staff_name = fields.String(allow_none=True)
     subtotal = NumericDecimal()
     tax_total = NumericDecimal()
     discount_total = NumericDecimal()

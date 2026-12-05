@@ -6,6 +6,8 @@ from app.models.tax import TaxSlab, TaxGroup
 from app.models.inventory import StockLedgerEntry, StockAdjustment
 from app.models.transaction import Sale, SaleLineItem, HoldRecall
 from app.models.shift import Shift, CashMovement
+from app.models.staff import StaffMember
+from app.models.warehouse import WarehouseEntry
 
 __all__ = [
     'TenantScopedBase',
@@ -15,4 +17,5 @@ __all__ = [
     'StockLedgerEntry', 'StockAdjustment',
     'Sale', 'SaleLineItem', 'HoldRecall',
     'Shift', 'CashMovement',
+    'StaffMember', 'WarehouseEntry',
 ]

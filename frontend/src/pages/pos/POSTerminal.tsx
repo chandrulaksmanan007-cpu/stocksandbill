@@ -14,6 +14,7 @@ import { useCartContext } from '../../context/CartContext';
 import { useShift } from '../../hooks/useShift';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { getProducts, getCategories } from '../../services/catalog.api';
+import { getStaff, type StaffMember } from '../../services/admin.api';
 import * as posApi from '../../services/pos.api';
 import { extractErrorMessage } from '../../services/api';
 import { formatINR } from '../../utils/currency';
@@ -26,6 +27,8 @@ export default function POSTerminal() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [selectedStaffId, setSelectedStaffId] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<number | 'all'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [loading, setLoading] = useState(true);
@@ -53,9 +56,17 @@ export default function POSTerminal() {
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     try {
-      const [prods, cats] = await Promise.all([getProducts(), getCategories()]);
+      const [prods, cats, staff] = await Promise.all([
+        getProducts(),
+        getCategories(),
+        getStaff().catch(() => [] as StaffMember[]),
+      ]);
       setProducts(prods);
       setCategories(cats);
+      setStaffList(staff);
+      if (staff.length > 0) {
+        setSelectedStaffId((prev) => prev || String(staff[0].id));
+      }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load products'));
     } finally {
@@ -142,6 +153,7 @@ export default function POSTerminal() {
     }
 
     try {
+      const chosenStaff = staffList.find((s) => String(s.id) === selectedStaffId);
       const sale = await posApi.checkout({
         line_items: items.map((item) => ({
           product_id: item.product.id,
@@ -153,6 +165,8 @@ export default function POSTerminal() {
         payment_method: paymentMethod,
         payment_details: paymentDetails,
         shift_id: activeShift?.id ?? null,
+        staff_id: chosenStaff ? chosenStaff.id : null,
+        staff_name: chosenStaff ? chosenStaff.staff_name : null,
       });
 
       clearCart();
@@ -213,13 +227,28 @@ export default function POSTerminal() {
         </div>
       )}
 
-      <div className="flex-1 flex gap-4 min-h-0">
+      <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
         {/* Left 70% — Catalog & Search */}
-        <div className="w-[70%] flex flex-col gap-3 min-w-0">
-          <div className="flex items-center gap-3">
-            <div className="flex-1">
+        <div className="w-full lg:w-[70%] flex flex-col gap-3 min-w-0 min-h-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="flex-1 min-w-[200px]">
               <ProductSearchBar onSelect={(p) => addItem(p, 1)} />
             </div>
+            {staffList.length > 0 && (
+              <select
+                aria-label="Billed By Staff"
+                value={selectedStaffId}
+                onChange={(e) => setSelectedStaffId(e.target.value)}
+                className="px-3 py-2.5 text-xs font-medium bg-white border border-gray-300 rounded-lg text-gray-700 focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">-- Staff --</option>
+                {staffList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.staff_name} ({s.id_number})
+                  </option>
+                ))}
+              </select>
+            )}
             <Button variant="outline" size="md" onClick={openHoldModal} disabled={items.length === 0} title="Hold Sale (F3)">
               <PauseCircle className="w-4 h-4 text-amber-600" />
               Hold
@@ -341,7 +370,7 @@ export default function POSTerminal() {
         </div>
 
         {/* Right 30% — Cart */}
-        <div className="w-[30%] min-w-[300px] rounded-xl overflow-hidden border border-gray-200 shadow-sm">
+        <div className="w-full lg:w-[30%] lg:min-w-[300px] rounded-xl overflow-hidden border border-gray-200 shadow-sm">
           <CartPanel onPay={openPaymentModal} />
         </div>
       </div>

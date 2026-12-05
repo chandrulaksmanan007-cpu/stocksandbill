@@ -13,6 +13,10 @@ import StockLedger from './pages/inventory/StockLedger';
 import DailySalesReport from './pages/reports/DailySalesReport';
 import TaxSummaryReport from './pages/reports/TaxSummaryReport';
 import ShiftReport from './pages/reports/ShiftReport';
+import WarehouseManager from './pages/warehouse/WarehouseManager';
+import StaffManager from './pages/admin/StaffManager';
+import DatabaseExplorer from './pages/admin/DatabaseExplorer';
+import AIAssistant from './pages/admin/AIAssistant';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
@@ -25,6 +29,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { isAdmin } = useAuth();
+  if (!isAdmin) {
+    return <Navigate to="/pos" replace />;
   }
   return <>{children}</>;
 }
@@ -45,13 +57,19 @@ export default function App() {
           <Route index element={<Navigate to="/pos" replace />} />
           <Route path="pos" element={<POSTerminal />} />
           <Route path="shifts" element={<ShiftManager />} />
-          <Route path="inventory" element={<ProductMaster />} />
-          <Route path="inventory/stock-ledger" element={<StockLedger />} />
           <Route path="reports/daily" element={<DailySalesReport />} />
-          <Route path="reports/tax" element={<TaxSummaryReport />} />
-          <Route path="reports/shift" element={<ShiftReport />} />
-          <Route path="settings" element={<FeatureToggleManager />} />
-          <Route path="setup" element={<SetupWizard />} />
+
+          {/* Admin-only routes */}
+          <Route path="inventory" element={<AdminRoute><ProductMaster /></AdminRoute>} />
+          <Route path="inventory/stock-ledger" element={<AdminRoute><StockLedger /></AdminRoute>} />
+          <Route path="warehouse" element={<AdminRoute><WarehouseManager /></AdminRoute>} />
+          <Route path="staff" element={<AdminRoute><StaffManager /></AdminRoute>} />
+          <Route path="reports/tax" element={<AdminRoute><TaxSummaryReport /></AdminRoute>} />
+          <Route path="reports/shift" element={<AdminRoute><ShiftReport /></AdminRoute>} />
+          <Route path="ai-assistant" element={<AdminRoute><AIAssistant /></AdminRoute>} />
+          <Route path="database" element={<AdminRoute><DatabaseExplorer /></AdminRoute>} />
+          <Route path="settings" element={<AdminRoute><FeatureToggleManager /></AdminRoute>} />
+          <Route path="setup" element={<AdminRoute><SetupWizard /></AdminRoute>} />
         </Route>
         <Route path="*" element={<Navigate to="/pos" replace />} />
       </Routes>

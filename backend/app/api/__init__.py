@@ -11,4 +11,8 @@ from app.api.v1 import (  # noqa: E402, F401
     shift_routes,
     report_routes,
     config_routes,
+    staff_routes,
+    warehouse_routes,
+    admin_routes,
+    ai_routes,
 )

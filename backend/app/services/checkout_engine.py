@@ -25,7 +25,9 @@ def _generate_invoice_number(outlet_id: int) -> str:
 
 def create_sale(tenant_id: int, outlet_id: int, user_id: int,
                 shift_id: int | None, cart_items: list, payment: dict,
-                idempotency_key: str = None) -> Sale:
+                idempotency_key: str = None,
+                staff_id: int | None = None,
+                staff_name: str | None = None) -> Sale:
     """Create a sale — ATOMIC transaction."""
     if idempotency_key:
         existing = Sale.query.filter_by(idempotency_key=idempotency_key).first()
@@ -90,12 +92,20 @@ def create_sale(tenant_id: int, outlet_id: int, user_id: int,
         grand_total = round_currency(subtotal + tax_total)
         now = datetime.now(timezone.utc).replace(tzinfo=None)
 
+        if staff_id and not staff_name:
+            from app.models.staff import StaffMember
+            staff_obj = StaffMember.query.filter_by(id=staff_id, tenant_id=tenant_id).first()
+            if staff_obj:
+                staff_name = staff_obj.staff_name
+
         sale = Sale(
             invoice_number=_generate_invoice_number(outlet_id),
             tenant_id=tenant_id,
             outlet_id=outlet_id,
             user_id=user_id,
             shift_id=shift_id,
+            staff_id=staff_id,
+            staff_name=staff_name,
             subtotal=round_currency(subtotal),
             tax_total=round_currency(tax_total),
             discount_total=round_currency(discount_total),

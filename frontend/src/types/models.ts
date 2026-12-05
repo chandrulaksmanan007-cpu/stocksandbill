@@ -102,6 +102,8 @@ export interface Sale {
   outlet_id: number;
   user_id: number;
   shift_id: number;
+  staff_id?: number | null;
+  staff_name?: string | null;
   subtotal: number;
   tax_total: number;
   discount_total: number;

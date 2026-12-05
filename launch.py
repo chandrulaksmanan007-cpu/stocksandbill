@@ -45,17 +45,26 @@ def main():
     port = int(os.environ.get('PORT', find_free_port(5000)))
     url = f'http://127.0.0.1:{port}'
 
-    print('=' * 54)
+    lan_ip = '127.0.0.1'
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            lan_ip = s.getsockname()[0]
+    except Exception:
+        pass
+
+    print('=' * 58)
     print('  RetailPOS India — Lightweight Single-Click Server')
-    print(f'  URL:   {url}')
-    print('  Demo:  admin@demo.com / admin123')
+    print(f'  Local (Windows):   {url}')
+    print(f'  Mobile (Android):  http://{lan_ip}:{port}')
+    print('  Demo:              admin@demo.com / admin123')
     print('  Press Ctrl+C to stop')
-    print('=' * 54)
+    print('=' * 58)
 
     if os.environ.get('NO_BROWSER') != '1':
         threading.Thread(target=open_browser_when_ready, args=(url,), daemon=True).start()
 
-    app.run(host='127.0.0.1', port=port, debug=False, use_reloader=False, threaded=True)
+    app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False, threaded=True)
 
 
 if __name__ == '__main__':

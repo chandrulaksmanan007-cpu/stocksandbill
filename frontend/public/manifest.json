@@ -1,0 +1,15 @@
+{
+  "name": "RetailPOS India",
+  "short_name": "RetailPOS",
+  "start_url": "/pos",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -14,6 +14,8 @@ class Sale(TenantScopedBase, db.Model):
     # outlet_id from TenantScopedBase
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     shift_id = db.Column(db.Integer, db.ForeignKey('shifts.id'), nullable=True)
+    staff_id = db.Column(db.Integer, db.ForeignKey('staff_members.id'), nullable=True)
+    staff_name = db.Column(db.String(200), nullable=True)
     subtotal = db.Column(db.Numeric(precision=12, scale=2), nullable=False, default=0)
     tax_total = db.Column(db.Numeric(precision=12, scale=2), nullable=False, default=0)
     discount_total = db.Column(db.Numeric(precision=12, scale=2), nullable=False, default=0)

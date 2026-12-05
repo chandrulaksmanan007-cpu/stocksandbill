@@ -9,6 +9,8 @@ from app.extensions import db
 from app.models.auth import Tenant, User
 from app.models.catalog import Category, Product
 from app.models.tax import TaxSlab
+from app.models.staff import StaffMember
+from app.models.warehouse import WarehouseEntry
 from app.core.auth import hash_password
 from app.services.inventory_service import adjust_stock
 
@@ -143,6 +145,48 @@ def ensure_demo_seeded() -> bool:
         is_active=True,
     )
     db.session.add_all([admin, cashier])
+
+    staff_1 = StaffMember(
+        staff_name='Arjun Kumar',
+        id_number='STF-001',
+        phone_number='+91 9876500001',
+        role='cashier',
+        is_active=True,
+        tenant_id=tenant.id,
+        outlet_id=1,
+    )
+    staff_2 = StaffMember(
+        staff_name='Priya Nair',
+        id_number='STF-002',
+        phone_number='+91 9876500002',
+        role='cashier',
+        is_active=True,
+        tenant_id=tenant.id,
+        outlet_id=1,
+    )
+    db.session.add_all([staff_1, staff_2])
+
+    wh_1 = WarehouseEntry(
+        what='USB-C Fast Cable (Box)',
+        where='Rack A-1, Main Godown',
+        whom='TechSource Distributors',
+        current_stock=Decimal('100'),
+        product_id=products[0].id,
+        notes='Primary bulk stock',
+        tenant_id=tenant.id,
+        outlet_id=1,
+    )
+    wh_2 = WarehouseEntry(
+        what='Basmati Rice (5kg Sacks)',
+        where='Bay B-3, Dry Storage',
+        whom='AgroFresh Traders',
+        current_stock=Decimal('80'),
+        product_id=products[2].id,
+        notes='Pallet 2',
+        tenant_id=tenant.id,
+        outlet_id=1,
+    )
+    db.session.add_all([wh_1, wh_2])
     db.session.commit()
     return True
 

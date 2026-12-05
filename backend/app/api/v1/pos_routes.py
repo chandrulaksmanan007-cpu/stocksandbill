@@ -37,6 +37,8 @@ def checkout():
             'details': parsed.get('payment_details', {}),
         },
         idempotency_key=idempotency_key,
+        staff_id=parsed.get('staff_id'),
+        staff_name=parsed.get('staff_name'),
     )
 
     return jsonify({'success': True, 'data': sale_schema.dump(sale)}), 201

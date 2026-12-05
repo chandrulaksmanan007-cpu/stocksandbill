@@ -5,6 +5,22 @@ from config import config_by_name
 from app.extensions import db, migrate, ma, jwt, cors
 
 
+def _ensure_sqlite_columns():
+    """Safely add new columns to existing SQLite tables without losing data."""
+    try:
+        from sqlalchemy import inspect, text
+        inspector = inspect(db.engine)
+        if 'sales' in inspector.get_table_names():
+            cols = {c['name'] for c in inspector.get_columns('sales')}
+            if 'staff_id' not in cols:
+                db.session.execute(text('ALTER TABLE sales ADD COLUMN staff_id INTEGER'))
+            if 'staff_name' not in cols:
+                db.session.execute(text('ALTER TABLE sales ADD COLUMN staff_name VARCHAR(200)'))
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
 def create_app(config_name='development'):
     """Create and configure the Flask application."""
     backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,6 +63,7 @@ def create_app(config_name='development'):
     with app.app_context():
         from app import models  # noqa: F401
         db.create_all()
+        _ensure_sqlite_columns()
         if config_name != 'testing':
             from seed import ensure_demo_seeded
             ensure_demo_seeded()

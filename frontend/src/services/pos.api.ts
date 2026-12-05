@@ -13,6 +13,8 @@ export interface CheckoutPayload {
   payment_method: 'cash' | 'card' | 'upi' | 'split';
   payment_details?: Record<string, unknown>;
   shift_id?: number | null;
+  staff_id?: number | null;
+  staff_name?: string | null;
 }
 
 export interface HoldSalePayload {

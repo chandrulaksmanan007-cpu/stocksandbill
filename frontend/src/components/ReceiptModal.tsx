@@ -63,6 +63,11 @@ export default function ReceiptModal({
           <span>Invoice: <strong className="text-gray-900">{sale.invoice_number}</strong></span>
           <span>{sale.completed_at ? new Date(sale.completed_at).toLocaleString('en-IN') : ''}</span>
         </div>
+        {sale.staff_name && (
+          <div className="text-xs text-gray-600">
+            Billed By: <strong className="text-gray-900">{sale.staff_name}</strong>
+          </div>
+        )}
 
         <table className="w-full text-xs">
           <thead>
